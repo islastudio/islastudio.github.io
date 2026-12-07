@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>新年抽签</title>
+
+  <!-- 字体：展示用衬线，正文用无衬线；加载失败自动回退系统字体 -->
+  <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@600;900&family=Noto+Sans+SC:wght@300;400;500&display=swap">
+
+  <style>
+    /* ==========================================================
+       全局基础样式（与首页/烟花页保持同一套粉色温柔体系）
+       ========================================================== */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      /* 允许点击、禁止双击缩放等默认手势拦截 */
+      touch-action: manipulation;
+      /* 背景粉色渐变：想换底色改这里即可 */
+      background: linear-gradient(160deg, #ffd3e0 0%, #ffe4ec 45%, #fff0f3 100%);
+      font-family: 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ==========================================================
+       顶部标题
+       ========================================================== */
+    .title {
+      position: fixed;
+      top: 7%;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-family: 'Noto Serif SC', serif;
+      font-weight: 600;
+      font-size: 21px;
+      letter-spacing: 0.22em;
+      color: #7a3545;
+      z-index: 2;
+      user-select: none;
+      padding: 0 24px;
+    }
+
+    /* ==========================================================
+       雪花小白点层（与首页同款白色飘落特效）
+       ========================================================== */
+    #snow { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+
+    .snow-dot {
+      position: absolute;
+      top: -10px;
+      border-radius: 50%;
+      background: #ffffff;
+      opacity: 0.8;
+      /* 白色柔光边，让白点在粉色背景上更醒目 */
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+      animation: snowFall var(--dur, 9s) linear var(--delay, 0s) infinite;
+    }
+
+    /* 雪花从顶部缓缓飘落，带左右轻摆与淡入淡出 */
+    @keyframes snowFall {
+      0%   { transform: translate3d(0, -10px, 0); opacity: 0; }
+      10%  { opacity: 0.9; }
+      90%  { opacity: 0.9; }
+      100% { transform: translate3d(var(--sway, 12px), 100vh, 0); opacity: 0; }
+    }
+
+    /* ==========================================================
+       舞台层：签条 + 火星粒子都挂在这里
+       ========================================================== */
+    #stage { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+
+    /* ==========================================================
+       签条（抽出后展示的卡片，样式对齐首页祝福小卡片）
+       初始藏在签筒口位置、竖起来；入场后放平到上半屏
+       ========================================================== */
+    .sign-card {
+      position: absolute;
+      left: 50%;
+      top: 32%;
+      width: max-content;
+      max-width: 82vw;
+      padding: 16px 20px;
+      border-radius: 14px;
+      color: #7a3545;
+      font-weight: 500;
+      font-size: 15px;
+      line-height: 1.7;
+      text-align: center;
+      white-space: normal;
+      box-shadow: 0 4px 16px rgba(196, 84, 116, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      /* 起始态：以卡片中心对准屏幕正中，再从筒口偏移量进入，竖置、缩小、透明 */
+      transform: translate(-50%, -50%) translate(var(--dx, 0px), var(--dy, 120px)) rotate(90deg) scale(0.8);
+      opacity: 0;
+      transform-origin: center;
+      user-select: none;
+    }
+
+    /* 入场动画：竖抽出来 → 向右上旋转放平 → 轻微回摆稳住 */
+    .sign-card.enter {
+      animation: signIn 0.7s ease forwards;
+    }
+    @keyframes signIn {
+      0%   { transform: translate(-50%, -50%) translate(var(--dx, 0px), var(--dy, 120px)) rotate(90deg) scale(0.8); opacity: 0; }
+      50%  { transform: translate(-50%, -50%) translate(0, -14px) rotate(-10deg) scale(1.03); opacity: 1; }
+      75%  { transform: translate(-50%, -50%) translate(0, 0) rotate(4deg); }
+      100% { transform: translate(-50%, -50%) rotate(0deg) scale(1); opacity: 1; }
+    }
+
+    /* 旧签：向左飞出并淡出（与新签入场同时开始） */
+    .sign-card.leave {
+      animation: signOut 0.45s ease forwards;
+    }
+    @keyframes signOut {
+      to { transform: translate(-50%, -50%) translate(-150%, -16%) rotate(-20deg); opacity: 0; }
+    }
+
+    /* ==========================================================
+       签筒（纯 CSS 绘制，不依赖图片）
+       ========================================================== */
+    .bucket-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: 20%;
+      transform: translateX(-50%);
+      width: 120px;
+      height: 172px;
+      z-index: 2;
+    }
+
+    #bucket {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      /* 扩大可点区域，手机端更好按 */
+      touch-action: manipulation;
+    }
+
+    /* 筒内露出的空签（约 10 根，仅做视觉外观，抽出后再赋签文） */
+    .sticks {
+      position: absolute;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 96px;
+      height: 58px;
+    }
+    .stick {
+      position: absolute;
+      bottom: 0;
+      width: 9px;
+      border-radius: 5px 5px 2px 2px;
+      background: #ffe3ec;
+      box-shadow: inset 0 0 3px rgba(196, 84, 116, 0.12);
+      /* 每根的角度与高度由内联变量 --r / 高度控制 */
+      animation: breathe 2.6s ease-in-out infinite;
+    }
+    @keyframes breathe {
+      0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+      50%      { transform: translateY(-3px) rotate(var(--r, 0deg)); }
+    }
+
+    /* 筒身 */
+    .bucket-body {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 112px;
+      height: 96px;
+      border-radius: 14px 14px 22px 22px;
+      background: linear-gradient(160deg, #ff9eb5 0%, #ff8fa8 55%, #ffb37a 100%);
+      box-shadow: 0 6px 18px rgba(214, 90, 120, 0.3);
+    }
+    /* 筒口内沿：一条暖色凹槽，让签像从筒里伸出来 */
+    .bucket-body::before {
+      content: "";
+      position: absolute;
+      top: -6px;
+      left: 8px;
+      right: 8px;
+      height: 12px;
+      border-radius: 8px;
+      background: rgba(150, 56, 82, 0.28);
+    }
+
+    /* 签筒身上的提示文字（显示在筒身中部） */
+    .bucket-hint {
+      position: absolute;
+      top: 58%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(150, 56, 82, 0.35);
+      user-select: none;
+    }
+
+    /* ==========================================================
+       火星粒子：从筒口喷出的彩色小火星，短生命周期后消失
+       ========================================================== */
+    .spark {
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 1;
+      animation-name: sparkFly;
+      animation-timing-function: ease-out;
+      animation-fill-mode: forwards;
+    }
+    @keyframes sparkFly {
+      0%   { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+      100% { transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, -40px))) scale(0.3); opacity: 0; }
+    }
+
+    /* ==========================================================
+       底部按钮：横向并排一行（返回首页 / 再抽一签）
+       ========================================================== */
+    .btn-row {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 9%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      z-index: 5;
+    }
+    .action-btn {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ff8fa8, #ffb37a);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      font-family: inherit;
+      box-shadow: 0 4px 16px rgba(214, 90, 120, 0.35);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    /* 次级按钮：描边浅色，与主按钮区分 */
+    .action-btn.secondary {
+      background: rgba(255, 255, 255, 0.35);
+      color: #a4506a;
+      box-shadow: 0 2px 10px rgba(214, 90, 120, 0.18);
+      border: 1px solid rgba(164, 80, 106, 0.3);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部标题 -->
+  <header class="title">抽一支属于你的签</header>
+
+  <!-- 白色雪花层 -->
+  <div id="snow"></div>
+
+  <!-- 签条与火星舞台层 -->
+  <div id="stage"></div>
+
+  <!-- 签筒（可点击抽签） -->
+  <div class="bucket-wrap">
+    <div id="bucket">
+      <div class="sticks" id="sticks"></div>
+      <div class="bucket-body">
+        <p class="bucket-hint" id="bucketHint">点击抽签</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部横排按钮 -->
+  <div class="btn-row">
+    <button id="backBtn" class="action-btn secondary" type="button">返回首页</button>
+    <button id="fireBtn" class="action-btn" type="button">去放烟花</button>
+  </div>
+
+  <script>
+    /* ==========================================================
+       【可修改配置区】想调节奏 / 数量，改这里即可
+       ========================================================== */
+    const CONFIG = {
+      coolMs: 1000,          // 抽签冷却时长（毫秒），期间不可连点
+      stickCount: 10,        // 筒内视觉空签数量
+      sparkCount: 26,        // 每次喷出的火星数量
+      sparkLife: 1200,       // 火星最长存活时间（毫秒）
+      snowCount: 40,         // 雪花小白点数量（与首页一致）
+    };
+
+    /* ==========================================================
+       【签文池】30 条大话许愿 + 20 条暖心祝福，共 50 条
+       页面未刷新前不重复抽；抽空后自动重置再开始新一轮。
+       想增删句子，直接改下面两个数组即可。
+       ========================================================== */
+    const BIG_WISH = [
+      // —— 大话许愿（轻松开心，偏“吹个好彩头”）——
+      '想吃啥就吃啥，怎么吃都不长肉',
+      '钱包越来越鼓，财运挡都挡不住',
+      '好运排着队来找你，想躲都躲不开',
+      '想歇口气的时候，也有人替你扛着',
+      '桃花朵朵开，对的人很快出现',
+      '抽奖必中，排队也能捡到小惊喜',
+      '奶茶全糖不加胖，火锅随便涮',
+      '一觉睡到天亮，醒来浑身是劲',
+      '工资涨了又涨，存款数字往上涨',
+      '贵人一路相助，办事处处顺利',
+      '烦恼自动清零，开心自动续费',
+      '游戏把把上分，匹配全是好人',
+      '吃什么都香，肠胃舒服不闹心',
+      '头发浓密不掉，气色越变越好',
+      '出门遇贵人，在家有好事',
+      '想买的东西，慢慢都能买得起',
+      '想去的地方，有钱有闲都能去到',
+      '走路带风，运气跟着脚步走',
+      '难题绕着你走，顺利往你这儿来',
+      '惊喜接二连三，日子越过越甜',
+      '福气爆棚，新岁好事一桩接一桩',
+      '考试逢考必过，努力都有好结果',
+      '偏财运旺，随手一抽都有彩头',
+      '心情天天晴朗，很少有阴天',
+      '人缘越来越好，身边都是暖人',
+      '付出都有回报，努力不被辜负',
+      '睡觉不熬夜，醒来自带好心情',
+      '喝水都长甜，小事也让你开心',
+      '想要的清单，一件一件划掉',
+      '被好运包围，干啥都比别人顺一点'
+    ];
+
+    const WARM_WISH = [
+      // —— 暖心祝福（个人向、温柔走心）——
+      '你最近的坚持，都会慢慢长出回响',
+      '不必追赶别人，你自有自己的节奏',
+      '忙完这阵，记得好好吃一顿热饭',
+      '累了就歇一歇，不用一直撑着自己',
+      '总有人在悄悄惦记着你，你不孤单',
+      '照顾好情绪，也照顾好自己的身体',
+      '你不需要完美，现在的你就值得被喜欢',
+      '慢慢来，你想要的都在路上',
+      '愿你夜里安睡，清晨醒来有好心情',
+      '心里有光，走到哪里都不会太黑',
+      '会有人懂你的辛苦，也会心疼你的倔强',
+      '好好生活，本身就是一件了不起的事',
+      '每天留一点时间，做让自己开心的事',
+      '烦恼轻一点，笑意就多一点',
+      '身体结实，日子安稳，就是好光景',
+      '不必和自己较劲，和解之后更轻松',
+      '你熬过的难，都会变成往后的底气',
+      '愿你被生活温柔相待，也温柔待自己',
+      '平凡的日子里，也藏着属于你的小确幸',
+      '新岁愿你平安自在，舒心常伴左右'
+    ];
+
+    const ALL_SIGNS = BIG_WISH.concat(WARM_WISH);
+
+    /* ==========================================================
+       【卡片配色池】淡暖色，不含纯黑 / 纯白；可自行增删色值
+       ========================================================== */
+    const CARD_COLORS = [
+      '#ffe3ec', '#ffe8d6', '#fff3c9', '#ffd9c7',
+      '#fde2e4', '#ffe0f0', '#fff0d9', '#ffd6e0',
+      '#ffe9d9', '#fde7d8'
+    ];
+
+    /* 火星配色：粉 / 橙 / 金暖色 */
+    const SPARK_COLORS = ['#ffd166', '#ff9e7a', '#ff8fa8', '#ffe08a', '#ffb37a'];
+
+    /* ==========================================================
+       基础工具与元素引用
+       ========================================================== */
+    const stage = document.getElementById('stage');
+    const bucket = document.getElementById('bucket');
+    const sticksBox = document.getElementById('sticks');
+    const hint = document.getElementById('bucketHint');
+    const backBtn = document.getElementById('backBtn');
+    const fireBtn = document.getElementById('fireBtn');
+
+    // 随机取数组元素
+    function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+    /* ==========================================================
+       签筒内空签生成：只做视觉外观，错落高度 / 角度 / 颜色
+       ========================================================== */
+    function buildSticks() {
+      for (let i = 0; i < CONFIG.stickCount; i++) {
+        const stick = document.createElement('div');
+        stick.className = 'stick';
+        const height = 34 + Math.random() * 18;
+        const angle = (Math.random() - 0.5) * 22; // 左右轻微倾斜
+        stick.style.height = height + 'px';
+        stick.style.left = (6 + i * 9 + Math.random() * 4) + 'px';
+        stick.style.setProperty('--r', angle + 'deg');
+        stick.style.background = pick(CARD_COLORS);
+        stick.style.animationDelay = (-Math.random() * 2.6) + 's';
+        sticksBox.appendChild(stick);
+      }
+    }
+
+    /* ==========================================================
+       雪花生成：白色小点从上缓缓飘落（与首页同款）
+       ========================================================== */
+    function createSnow() {
+      const snowBox = document.getElementById('snow');
+      for (let i = 0; i < CONFIG.snowCount; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'snow-dot';
+        const size = 4 + Math.random() * 5; // 雪花直径 4~9px
+        dot.style.width = size + 'px';
+        dot.style.height = size + 'px';
+        dot.style.left = Math.random() * 100 + '%';
+        // 左右轻摆幅度、飘落时长与错开的初始延迟
+        dot.style.setProperty('--sway', (Math.random() * 40 - 20) + 'px');
+        dot.style.setProperty('--dur', (8 + Math.random() * 8) + 's');
+        dot.style.setProperty('--delay', (-Math.random() * 12) + 's');
+        snowBox.appendChild(dot);
+      }
+    }
+
+    /* ==========================================================
+       不重复抽取逻辑：剩余池抽一条删一条；抽空自动重置
+       ========================================================== */
+    let pool = [];
+    function refillPool() { pool = ALL_SIGNS.slice(); }
+    function drawSign() {
+      if (pool.length === 0) refillPool();
+      const i = Math.floor(Math.random() * pool.length);
+      return pool.splice(i, 1)[0];
+    }
+
+    /* ==========================================================
+       抽签主流程
+       ========================================================== */
+    let cooling = false;       // 冷却中：不可点击、不出新内容
+    let currentCard = null;    // 当前展示的签条元素
+
+    function doDraw() {
+      // 冷却期内直接忽略，防止连续点击造成卡顿
+      if (cooling) return;
+      cooling = true;
+
+      const text = drawSign();
+
+      // 旧签向左飞出淡出（与新签入场同时开始）
+      if (currentCard) {
+        const old = currentCard;
+        old.classList.add('leave');
+        setTimeout(() => old.remove(), 480);
+      }
+
+      // 计算筒口位置，作为新签的起始偏移点
+      const mouth = bucket.getBoundingClientRect();
+      const signCx = window.innerWidth / 2;
+      const signCy = window.innerHeight * 0.32;
+      const mx = mouth.left + mouth.width / 2;
+      const my = mouth.top + mouth.height * 0.18;
+      const dx = mx - signCx;
+      const dy = my - signCy;
+
+      // 创建新签条
+      const card = document.createElement('div');
+      card.className = 'sign-card';
+      card.textContent = text;
+      card.style.background = pick(CARD_COLORS);
+      card.style.setProperty('--dx', dx + 'px');
+      card.style.setProperty('--dy', dy + 'px');
+      stage.appendChild(card);
+      currentCard = card;
+
+      // 下一帧再加入场类，触发竖出 → 放平 → 回摆动画
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => card.classList.add('enter'));
+      });
+
+      // 筒口喷出彩色火星
+      burstSparks(mx, my);
+
+      // 首次抽完后，提示语改为“再抽一签”
+      hint.textContent = '再抽一签';
+
+      // 冷却结束，恢复可点击
+      setTimeout(() => { cooling = false; }, CONFIG.coolMs);
+    }
+
+    /* ==========================================================
+       火星粒子：从筒口向上左右飞溅，短生命周期后移除
+       ========================================================== */
+    function burstSparks(x, y) {
+      // 以屏幕较短边为基准铺开，最大覆盖约半屏
+      const base = Math.min(window.innerWidth, window.innerHeight);
+      for (let i = 0; i < CONFIG.sparkCount; i++) {
+        const s = document.createElement('div');
+        s.className = 'spark';
+        const size = 6 + Math.random() * 6;            // 6~12px，比上一版明显更大
+        const color = pick(SPARK_COLORS);
+        s.style.width = size + 'px';
+        s.style.height = size + 'px';
+        s.style.background = color;
+        s.style.boxShadow = '0 0 ' + size + 'px ' + color; // 暖色柔光边
+        s.style.left = x + 'px';
+        s.style.top = y + 'px';
+
+        // 上半圆 180° 向两侧铺开；距离按屏尺寸给到约半屏
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI;
+        const dist = base * (0.3 + Math.random() * 0.35);
+        s.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
+        s.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
+        s.style.animationDuration = (0.7 + Math.random() * 0.5) + 's';
+
+        stage.appendChild(s);
+        setTimeout(() => s.remove(), CONFIG.sparkLife);
+      }
+    }
+
+    /* ==========================================================
+       跳转：click + touchend 双兼容，250ms 内去重防止重复跳转
+       ========================================================== */
+    let tapTime = 0;
+    function goPage(url) {
+      const now = Date.now();
+      if (now - tapTime < 250) return;
+      tapTime = now;
+      window.location.href = url;
+    }
+
+    // 签筒点击抽签：兼容指针 / 鼠标 / 触摸
+    bucket.addEventListener('pointerdown', doDraw);
+    bucket.addEventListener('click', doDraw);
+    bucket.addEventListener('touchend', doDraw, { passive: true });
+
+    // “返回首页”按钮跳转回祝福首页
+    backBtn.addEventListener('click', () => goPage('index.html'));
+    backBtn.addEventListener('touchend', () => goPage('index.html'));
+
+    // “去放烟花”按钮跳转烟花页
+    fireBtn.addEventListener('click', () => goPage('FangYanHua.html'));
+    fireBtn.addEventListener('touchend', () => goPage('FangYanHua.html'));
+
+    /* ==========================================================
+       启动
+       ========================================================== */
+    buildSticks();
+    createSnow();
+  </script>
+</body>
+</html>
