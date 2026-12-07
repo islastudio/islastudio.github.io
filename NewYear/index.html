@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>新春祝福 · 爱心漫天</title>
+
+  <!-- 字体：展示用衬线，卡片用无衬线；加载失败自动回退系统字体 -->
+  <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@600;900&family=Noto+Sans+SC:wght@300;400;500&display=swap">
+
+  <style>
+    /* ==========================================================
+       全局基础样式
+       ========================================================== */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      /* 允许点击、禁止双击缩放等默认手势拦截 */
+      touch-action: manipulation;
+      /* 背景粉色渐变：想换底色改这里即可 */
+      background: linear-gradient(160deg, #ffd3e0 0%, #ffe4ec 45%, #fff0f3 100%);
+      font-family: 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ==========================================================
+       背景大字「新春快乐」已按需求移除；
+       如需恢复，取消下面注释并在 body 内放回 <div class="bg-word">新春快乐</div>
+       ========================================================== */
+    /*
+    .bg-word {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      color: rgba(196, 84, 116, 0.13); font-family: 'Noto Serif SC', serif; font-weight: 900;
+      font-size: clamp(40px, 12vw, 90px); letter-spacing: 0.2em; pointer-events: none; user-select: none; z-index: 1;
+    }
+    */
+
+    /* ==========================================================
+       年份水印「2027」：爱心画完后在屏幕上方淡入浮现
+       半透明暖棕红，作为背景水印，不遮挡卡片
+       ========================================================== */
+    #yearMark {
+      position: fixed;
+      top: 8%;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-family: 'Noto Serif SC', serif;
+      font-weight: 900;
+      font-size: clamp(36px, 10vw, 64px);
+      letter-spacing: 0.18em;
+      /* 半透明暖棕红：觉得太淡 / 太深可调整末尾 0.12~0.22 这个透明度 */
+      color: rgba(196, 84, 116, 0.16);
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity 0.9s ease, transform 0.9s ease;
+      z-index: 1;
+      pointer-events: none;
+      user-select: none;
+    }
+    #yearMark.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ==========================================================
+       雪花小白点层
+       ========================================================== */
+    #snow { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+
+    .snow-dot {
+      position: absolute;
+      top: -10px;
+      border-radius: 50%;
+      background: #ffffff;
+      opacity: 0.8;
+      /* 白色柔光边，让白点在粉色背景上更醒目 */
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+      animation: snowFall var(--dur, 9s) linear var(--delay, 0s) infinite;
+    }
+
+    /* 雪花从顶部缓缓飘落，带左右轻摆与淡入淡出 */
+    @keyframes snowFall {
+      0%   { transform: translate3d(0, -10px, 0); opacity: 0; }
+      10%  { opacity: 0.9; }
+      90%  { opacity: 0.9; }
+      100% { transform: translate3d(var(--sway, 12px), 100vh, 0); opacity: 0; }
+    }
+
+    /* ==========================================================
+       卡片层：所有祝福卡片都挂在这里
+       ========================================================== */
+    #stage { position: fixed; inset: 0; z-index: 3; }
+
+    .wish-card {
+      position: fixed;
+      padding: 5px 8px;
+      border-radius: 10px;
+      /* 卡片文字颜色：暖棕红，避免纯黑 */
+      color: #7a3545;
+      font-weight: 500;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(196, 84, 116, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(0);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* 【Q弹回弹入场动画】全程不透明，只缩放：0 → 放大至1.2倍 → 缩回1倍 */
+    @keyframes bounceIn {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.9);
+      }
+      70% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.2);
+      }
+      100% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+      }
+    }
+    .wish-card.in {
+      animation: bounceIn 0.45s ease-out forwards;
+    }
+
+    /* ==========================================================
+       底部入口按钮通用样式（去放烟花 / 去抽签 共用）
+       进入飘落阶段 5 秒后淡入上浮
+       ========================================================== */
+    .action-btn {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      padding: 12px 28px;
+      border: none;
+      border-radius: 999px;
+      /* 按钮底色：暖粉橙渐变，想换配色改这里 */
+      background: linear-gradient(135deg, #ff8fa8, #ffb37a);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      font-family: inherit;
+      box-shadow: 0 4px 16px rgba(214, 90, 120, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease, transform 0.5s ease;
+      z-index: 5;
+      cursor: pointer;
+    }
+    .action-btn.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+    /* 两个按钮纵向错开：烟花在上，抽签在下 */
+    #fireworksBtn { bottom: 14%; }
+    #chouqianBtn  { bottom: 6.5%; }
+
+    /* 页面最底端小字页脚 */
+    .footer-note {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 5px;
+      text-align: center;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      /* 淡灰白色，想换深浅 / 颜色改这里 */
+      color: rgba(255, 255, 255, 0.75);
+      pointer-events: none;   /* 不遮挡点击 */
+      user-select: none;
+      z-index: 4;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 年份水印：爱心画完后在屏幕上方浮现 -->
+  <div id="yearMark">2027<br>和你过</div>
+
+  <!-- 雪花层 -->
+  <div id="snow"></div>
+
+  <!-- 祝福卡片层 -->
+  <div id="stage"></div>
+
+  <!-- 进入飘落阶段 5 秒后出现的两个入口按钮 -->
+  <button id="fireworksBtn" class="action-btn" type="button">去放烟花</button>
+  <button id="chouqianBtn" class="action-btn" type="button">去抽签</button>
+
+  <script>
+    /* ==========================================================
+       【可修改配置区】想调节奏 / 手感 / 数量，改这里即可
+       ========================================================== */
+    const CONFIG = {
+      spawnInterval: 100,     // 爱心逐句生成间隔（毫秒），越小画得越快
+      rainInterval: 450,     // 漫天祝福雨：每隔多久补一张新卡片（毫秒）
+      heartWidthRatio: 0.94,// 爱心宽度占屏幕宽度的比例
+      gravity: 0.03,         // 下落重力加速度（每 60fps 帧的增量）
+      rainMinSpeed: 0.5,     // 祝福雨卡片最缓慢降速度
+      rainMaxSpeed: 1.0,     // 祝福雨卡片最快降落速度
+      snowCount: 40,         // 雪花小白点数量
+      fadeSpeed: 0.004,      // 炸开卡片渐隐速度（越大消失越快）
+      fireworkDelay: 10000,   // 进入飘落阶段后，多久显示入口按钮（毫秒）
+    };
+
+    /* ==========================================================
+       【祝福文案池】基础 48 句；下面自动重复一遍，爱心上共 96 块。
+       爱心上按顺序排列，祝福雨阶段从中循环随机抽取。
+       想增删句子，改 BASE_WISHES 即可。
+       ========================================================== */
+    const BASE_WISHES = [
+      // —— 新年祝福 ——
+      '新年快乐，万事顺遂',
+      '岁岁常欢愉，年年皆胜意',
+      '新岁清宁，好运绵长',
+      '福气常伴，温柔常在',
+      '烟火向星辰，所愿皆成真',
+      '新年大吉，喜乐安康',
+      '岁岁无忧，福暖四季',
+      '年年胜意，步步生花',
+      '愿新年，胜旧年',
+      '新春纳福，阖家欢喜',
+      '好运常在，喜事连连',
+      '所念皆如愿，所行皆坦途',
+      '新岁无忧，福运相伴',
+      '新春如愿，岁岁安然',
+      '新年多喜乐，长久长安宁',
+      '岁岁迎好运，年年有星光',
+      '新春暖意，伴你朝夕',
+      '愿新一年，风调雨顺，事事称心',
+      '福至家门，喜乐不停',
+      '新年有盼头，日子有奔头',
+      '吉庆常随，好运不休',
+      '新岁从容，万事可期',
+      '新春安康，笑意常在',
+      '岁岁添喜，年年纳福',
+      // —— 关心问候 ——
+      '天气转凉，记得添衣',
+      '忙归忙，别忘好好吃饭',
+      '累了就歇一歇，别硬撑',
+      '早点休息，晚安好梦',
+      '记得喝水，照顾好自己',
+      '天冷加衣，暖手暖身',
+      '出门在外，平安就好',
+      '心情烦闷，就找人说说',
+      '别熬太晚，身体要紧',
+      '三餐按时，四季安康',
+      '累了就抬头看看天',
+      '有人惦记，就是温暖',
+      '好好照顾自己，才是头等大事',
+      '压力大的时候，就放空一会儿',
+      '按时吃饭，好好善待自己',
+      '天冷注意保暖，别着凉啦',
+      '不必一直坚强，可以偶尔放松',
+      '愿你每一天都轻松舒心',
+      '疲惫的时候，停下来喘口气',
+      '照顾好情绪，也照顾好身体',
+      '愿你日日舒心，少些烦恼',
+      '好好休息，积蓄力量',
+      '无论多忙，别忘了偏爱自己',
+      '愿烦恼远离，舒心常伴'
+    ];
+
+    // 每句重复一遍，爱心轮廓排得更密实；祝福雨也从这份池子抽取
+    const WISHES = BASE_WISHES.concat(BASE_WISHES);
+
+    /* ==========================================================
+       【卡片配色池】淡暖色，不含纯黑 / 纯白；可自行增删色值
+       ========================================================== */
+    const CARD_COLORS = [
+      '#ffe3ec', '#ffe8d6', '#fff3c9', '#ffd9c7',
+      '#fde2e4', '#ffe0f0', '#fff0d9', '#ffd6e0',
+      '#ffe9d9', '#fde7d8'
+    ];
+
+    /* ==========================================================
+       基础工具
+       ========================================================== */
+    const stage = document.getElementById('stage');
+    const fireworkBtn = document.getElementById('fireworksBtn');
+    const chouqianBtn = document.getElementById('chouqianBtn');
+    const yearMark = document.getElementById('yearMark');
+
+    // 随机取数组元素
+    function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+    /* ==========================================================
+       爱心轮廓点位：经典心形参数方程，沿曲线均匀采样
+       返回与 WISHES 数量对应的一组屏幕坐标
+       ========================================================== */
+    function heartPoints(count) {
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2 - 4;
+      const scale = Math.min(window.innerWidth, window.innerHeight) / 36;
+      const sx = scale * 1.1;    // 横向放宽：左右两瓣更饱满
+      const sy = scale * 0.88;  // 纵向压扁：底部尖点更圆润、不扎
+      const pts = [];
+      for (let i = 0; i < count; i++) {
+        // 从心形底部尖端开始环绕生长
+        const t = Math.PI + (i / count) * Math.PI * 2;
+        const x = 16 * Math.pow(Math.sin(t), 3);
+        const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+        pts.push({ x: cx + x * sx, y: cy - y * sy });
+      }
+      return pts;
+    }
+
+    /* ==========================================================
+       卡片对象与渲染
+       type: 'heart' 爱心上的卡片 | 'rain' 漫天祝福雨卡片
+       ========================================================== */
+    let cards = [];
+
+    function createCard(text, x, y, type) {
+      const el = document.createElement('div');
+      el.className = 'wish-card';
+      el.textContent = text;
+      el.style.background = pick(CARD_COLORS);
+
+      // 按句子长短自动收字号，避免长句把轮廓撑重叠
+      const len = text.length;
+      el.style.fontSize = (len > 10 ? 9 : len > 7 ? 10 : 11) + 'px';
+
+      stage.appendChild(el);
+
+      const card = {
+        el, type, x, y,
+        vx: 0, vy: 0,
+        rot: 0,
+        rotV: (Math.random() - 0.5) * 0.6,   // 随机旋转速度
+        phase: Math.random() * Math.PI * 2,  // 摇摆相位
+        sway: 1 + Math.random() * 2,         // 摇摆幅度
+        opacity: 1
+      };
+      cards.push(card);
+      renderCard(card);
+      // 下一帧加上入场类，触发Q弹动画
+      requestAnimationFrame(() => el.classList.add('in'));
+      return card;
+    }
+
+    function renderCard(c) {
+      c.el.style.left = c.x + 'px';
+      c.el.style.top  = c.y + 'px';
+      c.el.style.transform = `translate(-50%, -50%) rotate(${c.rot}deg)`;
+      c.el.style.opacity = c.opacity;
+    }
+
+    /* ==========================================================
+       状态机：drawing（逐句画爱心）→ ready（待点击）→ falling（漫天飘落）
+       ========================================================== */
+    let state = 'drawing';
+    let rainTimer = null;
+    let rafId = null;
+    let lastTime = 0;
+
+    // 第一阶段：按间隔逐句生成卡片，沿爱心轮廓就位
+    function drawHeart() {
+      const points = heartPoints(WISHES.length);
+      WISHES.forEach((text, i) => {
+        setTimeout(() => {
+          createCard(text, points[i].x, points[i].y, 'heart');
+        }, i * CONFIG.spawnInterval);
+      });
+      // 全部就位后进入待点击状态（无提示语，点击屏幕即触发飘落）；同时浮现年份水印
+      setTimeout(() => {
+        state = 'ready';
+        yearMark.classList.add('show');
+      }, WISHES.length * CONFIG.spawnInterval + 300);
+    }
+
+    // 第二阶段：点击空白处触发，爱心炸开 + 祝福雨持续飘落
+    function startFalling() {
+      if (state !== 'ready') return;
+      state = 'falling';
+
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+
+      cards.forEach(c => {
+        if (c.type !== 'heart') return;
+        // 解除入场动画，交给物理循环直接驱动
+        c.el.style.animation = 'none';
+        c.el.style.transition = 'none';
+        // 从爱心中心向外径向炸开，并带一点向上的初速度
+        const dx = c.x - cx, dy = c.y - cy;
+        const dist = Math.hypot(dx, dy) || 1;
+        c.vx = (dx / dist) * (0.8 + Math.random() * 1.2);
+        c.vy = (dy / dist) * (0.8 + Math.random() * 1.2) - (1.2 + Math.random() * 1.6);
+      });
+
+      startLoop();
+      // 祝福雨：持续从屏幕顶部补充新句子（后续若要加「点击停止」事件，可在此定时器上扩展）
+      rainTimer = setInterval(spawnRainCard, CONFIG.rainInterval);
+      // 延迟一段时间后浮出两个入口按钮
+      setTimeout(() => {
+        fireworkBtn.classList.add('show');
+        chouqianBtn.classList.add('show');
+      }, CONFIG.fireworkDelay);
+    }
+
+    // 生成一张顶部飘落的祝福雨卡片
+    function spawnRainCard() {
+      const text = pick(WISHES);
+      const x = 30 + Math.random() * (window.innerWidth - 60);
+      const c = createCard(text, x, -30, 'rain');
+      c.vy = CONFIG.rainMinSpeed + Math.random() * (CONFIG.rainMaxSpeed - CONFIG.rainMinSpeed);
+    }
+
+    // 物理动画循环（requestAnimationFrame 手写）
+    function startLoop() {
+      lastTime = performance.now();
+      function frame(now) {
+        const dt = Math.min(now - lastTime, 50); // 帧间隔，防止切后台后跳变
+        lastTime = now;
+        step(dt);
+        rafId = requestAnimationFrame(frame);
+      }
+      rafId = requestAnimationFrame(frame);
+    }
+
+    function step(dt) {
+      const k = dt / 16; // 归一化到 60fps 帧步长
+      cards.forEach(c => {
+        if (c.type === 'heart') {
+          // 炸开后：重力下坠 + 左右摇摆 + 旋转 + 渐隐
+          c.vy += CONFIG.gravity * k;
+          c.vx *= 0.995;
+          c.phase += 0.04 * k;
+          c.x += c.vx * k + Math.sin(c.phase) * c.sway * 0.2;
+          c.y += c.vy * k;
+          c.rot += c.rotV * k;
+          c.opacity -= CONFIG.fadeSpeed * k;
+          if (c.opacity < 0) c.opacity = 0;
+        } else {
+          // 祝福雨：匀速缓降 + 轻微摇摆，落出屏幕再移除
+          c.phase += 0.03 * k;
+          c.x += Math.sin(c.phase) * c.sway * 0.3;
+          c.y += c.vy * k;
+          c.rot += c.rotV * 0.3 * k;
+        }
+        renderCard(c);
+      });
+
+      // 清理飘出屏幕的卡片，避免元素堆积
+      cards = cards.filter(c => {
+        if (c.y > window.innerHeight + 50 || c.x < -120 || c.x > window.innerWidth + 120) {
+          c.el.remove();
+          return false;
+        }
+        return true;
+      });
+    }
+
+    /* ==========================================================
+       雪花生成
+       ========================================================== */
+    function createSnow() {
+      const snowBox = document.getElementById('snow');
+      for (let i = 0; i < CONFIG.snowCount; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'snow-dot';
+        const size = 4 + Math.random() * 5; // 雪花直径 4~9px，偏大更醒目
+        dot.style.width = size + 'px';
+        dot.style.height = size + 'px';
+        dot.style.left = Math.random() * 100 + '%';
+        // 左右轻摆幅度与飘落时长、错开的初始延迟
+        dot.style.setProperty('--sway', (Math.random() * 40 - 20) + 'px');
+        dot.style.setProperty('--dur', (8 + Math.random() * 8) + 's');
+        dot.style.setProperty('--delay', (-Math.random() * 12) + 's');
+        snowBox.appendChild(dot);
+      }
+    }
+
+    /* ==========================================================
+       交互与自适应
+       ========================================================== */
+    // 点击 / 触摸空白处触发飘落（绘制阶段点击无效）；兼容指针/鼠标/触摸
+    window.addEventListener('pointerdown', startFalling);
+    window.addEventListener('mousedown', startFalling);
+    window.addEventListener('touchstart', startFalling, { passive: true });
+
+    // 入口按钮跳转：click + touchend 双兼容，250ms 内去重防止重复跳转
+    let btnTapTime = 0;
+    function goPage(url) {
+      const now = Date.now();
+      if (now - btnTapTime < 250) return;
+      btnTapTime = now;
+      window.location.href = url;
+    }
+    fireworkBtn.addEventListener('click', () => goPage('FangYanHua.html'));
+    fireworkBtn.addEventListener('touchend', () => goPage('FangYanHua.html'));
+    chouqianBtn.addEventListener('click', () => goPage('ChouQian.html'));
+    chouqianBtn.addEventListener('touchend', () => goPage('ChouQian.html'));
+
+    // 窗口尺寸变化：画爱心阶段重新排布点位；飘落阶段不干预
+    window.addEventListener('resize', () => {
+      if (state === 'falling') return;
+      const points = heartPoints(WISHES.length);
+      cards.forEach((c, i) => {
+        if (points[i]) { c.x = points[i].x; c.y = points[i].y; renderCard(c); }
+      });
+    });
+
+    /* ==========================================================
+       启动
+       ========================================================== */
+    createSnow();
+    drawHeart();
+  </script>
+
+  <!-- 页面最底端小字 -->
+  <div class="footer-note">@la(https:islastudio.github.io))</div>
+</body>
+</html>
